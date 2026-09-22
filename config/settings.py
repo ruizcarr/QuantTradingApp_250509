@@ -35,8 +35,10 @@ settings={
     'mults':{'ES=F': 5, 'NQ=F': 2, 'GC=F': 10, 'CL=F': 100, 'EURUSD=X': 12500,'BTC-USD':1/5,'cash':20}, # multipliers for e-micro futures (CL mini x500, CL micro x100,
     'EURUSD_hedge_factor': 0.0, #Percentage Hedge Exchange Rate Risk 0-1
     'btprint': False,
-    'commision': 5, #USD by B/S contract
-    'max_n_contracts': 200,#maximum number of micro contracts allowed to hold
+    #'commision': 5, #USD by B/S contract
+    #'commision':{'ES=F': 7, 'NQ=F': 8, 'GC=F': 8, 'CL=F': 7, 'EURUSD=X': 5,'BTC-USD':40},
+    'commision':{'ES=F': 7, 'NQ=F': 8, 'GC=F': 8, 'CL=F': 7, 'EURUSD=X': 5,'BTC-USD':40},
+    'max_n_contracts': 50,#200 #maximum number of micro contracts allowed to hold
 
     'ETF_TICKERS': ['NQ=F', 'ES=F', 'GC=F'], #Tickers to be hold partially as ETF
     'ETF_CONTRACTS_LIMIT': 2, #2 Number of Contracts equivalent amount of cash  hold
@@ -104,9 +106,9 @@ settings={
     'ddn_std_w': 10, #10 #22
     'd_cagr_w': 180,  # 180
     'lower_ddn_limit': 0.14,  #0.14 0.15 # by asset
-    'd_max_asset_weight': 0.20,  #0.20 # beffore mult
+    'd_max_asset_weight': 0.1,  #0.20 # beffore mult
     'd_risky_tickers': ['BTC-USD','CL=F'],
-    'd_max_risky_tickers_weight': 0.10,
+    'd_max_risky_tickers_weight': 0.1, #0.10
     'd_excluded_tickers': [ 'ES=F','EURUSD=X'], #,'ES=F'
     'd_fix_mult': 1.0, #1.0 1.6
     'd_max_total_leverage': 1.00, #1.0
@@ -121,8 +123,8 @@ settings={
 
 # Per-source fixed factors
     'scipy_blend_factor': 0.2,
-    'vectorized_blend_factor': 0.35, #0.35
-    'ddn_blend_factor': 0.65, #0.65
+    'vectorized_blend_factor': 0.5, #0.35
+    'ddn_blend_factor': 0.5, #0.65
     'minmax_blend_factor': 0.15, #0.15
 
     # Default Settings

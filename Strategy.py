@@ -121,6 +121,7 @@ class Strategy:
             self.v_weights_df, *_ = compute_optimized_markowitz_d_w(st_tickers_returns, settings, upper_bounds_df=v_upper_bounds_df)
             sources['vectorized'] = (self.v_weights_df, settings.get('vectorized_blend_factor', 1.0))
 
+
         if settings['ddn_ltd_portfolio']:
             from ddn_ltd_portfolio import DDNLimitedPortfolio
             portfolio_manager = DDNLimitedPortfolio(settings)

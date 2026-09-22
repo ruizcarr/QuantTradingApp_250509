@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Dict, Tuple
+from typing import Dict, Tuple, Union
 import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta
@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 class BacktestSettings:
     """Settings for backtest execution."""
     upgrade_threshold: float = 0.20
-    commision: float = 5.0
+    commision: Union[float, Dict[str, float]] = 5.0  # scalar (USD/contract, all tickers) OR {ticker: USD/contract}
     buy_at_market: bool = False
     portfolio_window: int = 22 * 12
     min_periods: int = 22
@@ -64,6 +64,17 @@ class Backtest:
         trading_dates = weights.index
         n_days = len(trading_dates)
         n_tickers = len(tickers)
+
+        # ── Per-ticker commission array (backward-compatible: scalar or dict) ──
+        if isinstance(self.settings.commision, dict):
+            default_commision = 5.0
+            commision_arr = np.array([
+                self.settings.commision[t] if t in self.settings.commision
+                else (logger.warning(f"Missing commision for {t}, using default {default_commision}") or default_commision)
+                for t in tickers_list
+            ], dtype=np.float64)
+        else:
+            commision_arr = np.full(n_tickers, float(self.settings.commision), dtype=np.float64)
 
         # Pre-allocate output arrays
         positions = np.zeros((n_days, n_tickers), dtype=np.int32)
@@ -166,7 +177,7 @@ class Backtest:
             price_diff = ap[day] - ap[day - 1]
             hold_ret_usd = (prev_pos * price_diff).sum()
             trade_ret_usd = (exec_size * (cl[day] - exec_price) * mults).sum()
-            cost_usd = np.abs(exec_size).sum() * self.settings.commision
+            cost_usd = (np.abs(exec_size) * commision_arr).sum()
 
             day_ret_usd = hold_ret_usd + trade_ret_usd - cost_usd
             day_ret_eur = day_ret_usd * er_arr[day]
@@ -238,7 +249,7 @@ class Backtest:
                             'size': int(exec_size[t_idx]),
                             'price': round(float(exec_price[t_idx]), 3),
                             'pos': int(new_pos[t_idx]),
-                            'commision': round(float(np.abs(exec_size[t_idx]) * self.settings.commision), 2),
+                            'commision': round(float(np.abs(exec_size[t_idx]) * commision_arr[t_idx]), 2),
                         })
                     else:
                         cancel_time = date + pd.Timedelta(days=1, hours=5, minutes=59, seconds=58)
