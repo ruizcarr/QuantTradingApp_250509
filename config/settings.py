@@ -11,16 +11,17 @@ from datetime import timedelta
 settings={
 
     #Settings for Data Feed
-    'tickers': [ 'ES=F','NQ=F', 'GC=F','CL=F', 'EURUSD=X','BTC-USD'],#
+    'tickers': [ 'ES=F','NQ=F', 'GC=F','CL=F', 'EURUSD=X','BTC-USD','^STOXX50E'],#
     'start': '1996-01-01',#TRADING#'2019-01-01' #TRAINING#'1996-01-01'
     'end':  (date.today() + timedelta(days=1)).isoformat(),  #'2023-04-01',# '2023-01-18',# '2004-01-18',#
     'add_days': 5,  # Additional Business days for next days position estimation
-    'contango': {'ES=F': 1.85, 'NQ=F': 2.35, 'GC=F': 20.0, 'CL=F': 1.64, 'EURUSD=X': 1.00, 'BTC-USD': 0,'cash':0},#Yearly Contango % -  Dif beetween Cash and next Future value 'GC=F': 6.26
+    'contango': {'ES=F': 1.85, 'NQ=F': 2.35, 'GC=F': 20.0, 'CL=F': 1.64, 'EURUSD=X': 1.00, 'BTC-USD': 0,'cash':0,'^STOXX50E':1},#Yearly Contango % -  Dif beetween Cash and next Future value 'GC=F': 6.26
     'add_cash':False,
 
     #Settings for Portfolio Optimization
     #'tickers_bounds': {'ES=F': (-0.0, 0.0), 'NQ=F': (-0, 0.5), 'GC=F': (0.00, 0.5), 'CL=F': (0, 0.1), 'EURUSD=X': (-0.00, 0.02),'BTC-USD': (0.0, 0.075),  'cash': (0.0, 0.3)}, #
-    'tickers_bounds': {'ES=F': (-0.0, 0.0), 'NQ=F': (-0, 0.5), 'GC=F': (0.00, 0.5), 'CL=F': (0, 0.1), 'EURUSD=X': (-0.00, 0.00),'BTC-USD': (0.0, 0.075),  'cash': (0.0, 0.0)}, #
+    'tickers_bounds': {'ES=F': (-0.0, 0.0), 'NQ=F': (-0, 0.50), 'GC=F': (0.00, 0.5), 'CL=F': (0, 0.1), 'EURUSD=X': (-0.00, 0.00),
+                       'BTC-USD': (0.0, 0.075),  'cash': (0.0, 0.0),  '^STOXX50E': (0.0, 0.1)}, #
     'volatility_target': 0.11,#0.110,  #0.113, # 0.135, #0.124,  # 0.125,  # 0.135,  # 0.24#0.115º
 
     #CAGR-adjusted bounds
@@ -32,12 +33,12 @@ settings={
     #Settings for Cash Back Test
     'do_BT': True,
     'startcash': 68000, # 60000, #starting cash EUR
-    'mults':{'ES=F': 5, 'NQ=F': 2, 'GC=F': 10, 'CL=F': 100, 'EURUSD=X': 12500,'BTC-USD':1/5,'cash':20}, # multipliers for e-micro futures (CL mini x500, CL micro x100,
+    'mults':{'ES=F': 5, 'NQ=F': 2, 'GC=F': 10, 'CL=F': 100, 'EURUSD=X': 12500,'BTC-USD':1/5,'cash':20,'^STOXX50E':10}, # multipliers for e-micro futures (CL mini x500, CL micro x100,
     'EURUSD_hedge_factor': 0.0, #Percentage Hedge Exchange Rate Risk 0-1
     'btprint': False,
     #'commision': 5, #USD by B/S contract
     #'commision':{'ES=F': 7, 'NQ=F': 8, 'GC=F': 8, 'CL=F': 7, 'EURUSD=X': 5,'BTC-USD':40},
-    'commision':{'ES=F': 7, 'NQ=F': 8, 'GC=F': 8, 'CL=F': 7, 'EURUSD=X': 5,'BTC-USD':40},
+    'commision':{'ES=F': 7, 'NQ=F': 8, 'GC=F': 8, 'CL=F': 7, 'EURUSD=X': 5,'BTC-USD':40,'^STOXX50E':10},
     'max_n_contracts': 50,#200 #maximum number of micro contracts allowed to hold
 
     'ETF_TICKERS': ['NQ=F', 'ES=F', 'GC=F'], #Tickers to be hold partially as ETF

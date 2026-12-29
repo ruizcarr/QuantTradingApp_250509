@@ -302,7 +302,7 @@ class Data:
         Only extends if 'start' is before available Yahoo data.
         """
         aka_dict = {'ES=F': '^GSPC', 'NQ=F': '^NDX', 'GC=F': 'GOLD',
-                    'EURUSD=X': 'EURUSD', 'CL=F': 'OIL','BTC-USD': 'BTCUSD'}
+                    'EURUSD=X': 'EURUSD', 'CL=F': 'OIL','BTC-USD': 'BTCUSD','^STOXX50E': '^STOXX50E'}
         tickers = list(data_dict.keys())
 
         # Identify historical tickers
@@ -825,7 +825,15 @@ class Indicators:
 
         # Compute DDN Weights Time Series
         from Dip_Buy_Study import compute_ddn_weight_ts
-        self.ddn_weight_ts = compute_ddn_weight_ts(tickers_returns, study=True)
+        #self.ddn_weight_ts = compute_ddn_weight_ts(tickers_returns, study=True)
+        ddn_missing_asset_policy = (
+            'error' if settings.get('trading_app_only', False) else 'neutral'
+        )
+        self.ddn_weight_ts = compute_ddn_weight_ts(
+            tickers_returns,
+            study=True,
+            missing_asset_policy=ddn_missing_asset_policy,
+        )
 
         # Combined Weights
         self.comb_weights =   self.rsi_reverse_keep_weights *self.Euribor_ind *self.norm_sharpe_weights*self.ddn_weight_ts

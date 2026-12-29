@@ -13,6 +13,7 @@ import time
 import os.path
 import pickle
 import os
+import logging
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -28,6 +29,9 @@ pd.set_option('display.width', None)
 # Silence warnings
 import warnings
 warnings.filterwarnings('ignore')
+
+logger = logging.getLogger(__name__)
+
 
 
 #from Backtest_Vectorized import compute_backtest_vectorized
@@ -164,7 +168,7 @@ def compute_ddn_weight_training(
 
     return
 
-def compute_ddn_weight_ts(tickers_returns, study=True):
+def compute_ddn_weight_ts_NOK(tickers_returns, study=True):
     # RETRIEVE
     with open('trained_models/ddn_study_results.pkl', 'rb') as f:
         my_dict = pickle.load(f)
@@ -189,6 +193,68 @@ def compute_ddn_weight_ts(tickers_returns, study=True):
         y_name = 'ddn_weight'
         plot_x_y(x, x_name, y, y_name)
 
+        ddn_weight_ts.plot(title='ddn_weight_ts')
+
+    return ddn_weight_ts
+
+def compute_ddn_weight_ts(
+    tickers_returns,
+    study=True,
+    missing_asset_policy='error',
+):
+    with open('trained_models/ddn_study_results.pkl', 'rb') as f:
+        my_dict = pickle.load(f)
+
+    ddn_levels = my_dict['ddn_levels']
+    kelly_pcts = my_dict['kelly_pcts']
+    ddn_weight = my_dict['ddn_weight']
+    ddn_window = my_dict['ddn_window']
+
+    if missing_asset_policy not in ('error', 'neutral'):
+        raise ValueError(
+            "missing_asset_policy must be either 'error' or 'neutral'."
+        )
+
+    model_assets = set(ddn_levels.columns) & set(ddn_weight.columns)
+    missing_assets = [
+        asset for asset in tickers_returns.columns
+        if asset not in model_assets
+    ]
+
+    if missing_assets and missing_asset_policy == 'error':
+        raise ValueError(
+            f"DDN calibration is missing assets: {missing_assets}. "
+            "Run training to update results/training_positions.csv, "
+            "then run Dip_Buy_Study.py to regenerate the DDN model."
+        )
+
+    calibrated_assets = [
+        asset for asset in tickers_returns.columns
+        if asset in model_assets
+    ]
+    calibrated_returns = tickers_returns[calibrated_assets]
+    ddn, _ = compute_ddn(calibrated_returns.shift(1), ddn_window)
+    ddn_weight_ts = map_ddn_to_weights_ts(
+        ddn, ddn_levels, ddn_weight
+    )
+
+    if missing_assets:
+        logger.warning(
+            "Using neutral DDN weight 1.0 for uncalibrated assets "
+            "during training only: %s. Regenerate the DDN model "
+            "before trading.",
+            missing_assets,
+        )
+        for asset in missing_assets:
+            ddn_weight_ts[asset] = 1.0
+
+    ddn_weight_ts = ddn_weight_ts.reindex(
+        columns=tickers_returns.columns
+    )
+
+    if study:
+        plot_x_y(ddn_levels, 'ddn_levels', kelly_pcts, 'kelly_pcts')
+        plot_x_y(ddn_levels, 'ddn_levels', ddn_weight, 'ddn_weight')
         ddn_weight_ts.plot(title='ddn_weight_ts')
 
     return ddn_weight_ts
