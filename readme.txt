@@ -1,570 +1,567 @@
-ESQUEMA EXPLICATORIO DE QuantTradingApp
-=====================================
+EXPLANATORY SYSTEM OVERVIEW - QuantTradingApp
+==============================================
 
-FLUJO GENERAL
--------------
+GENERAL FLOW
+------------
 
 config/settings.py
         |
         v
 Market_Data_Feed.py
-Descarga datos OHLCV + Euribor
+Downloads OHLCV and Euribor data
         |
         v
-Indicadores y rentabilidades
-RSI, Euribor, DDN, Sharpe/correlacion
+Returns and indicators
+RSI, Euribor, DDN, Sharpe/correlation
         |
         v
 WalkForwardTraining.py
-Entrenamiento walk-forward
+Walk-forward training
         |
         v
-Parametros optimizados
+Optimized parameters
 trained_models/params_train.csv
 config/training_settings.json
         |
         v
 Strategy.py
-Combinacion de sistemas Markowitz
+Combined Markowitz systems
         |
         v
-Pesos de cartera y posiciones objetivo
+Portfolio weights and target positions
         |
         v
-Restricciones de exposicion y volatilidad
+Exposure and volatility constraints
         |
         v
-Backtest secuencial
+Sequential backtest
 Backtest_Class.py
         |
         +---------------------------+
         v                           v
 Streamlit app.py              trading_bot.py
-Visualizacion                  Notificacion Telegram
+Visualization                  Telegram notifications
 
 
-1. CONFIGURACION
+1. CONFIGURATION
 ----------------
 
-La configuracion principal se encuentra en config/settings.py.
+The main configuration is stored in config/settings.py.
 
-Activos incluidos:
-- ES=F: futuro del S&P 500.
-- NQ=F: futuro del Nasdaq.
-- GC=F: futuro del oro.
-- CL=F: futuro del petroleo.
-- EURUSD=X: tipo de cambio euro/dolar.
+Included assets:
+- ES=F: S&P 500 futures.
+- NQ=F: Nasdaq futures.
+- GC=F: gold futures.
+- CL=F: oil futures.
+- EURUSD=X: EUR/USD exchange rate.
 - BTC-USD: bitcoin.
-- cash: efectivo remunerado segun Euribor.
+- cash: cash balance remunerated according to Euribor.
 
-Configuracion general:
-- Inicio del entrenamiento: 1996-01-01.
-- Inicio de la operacion mostrada: 2017-01-01.
-- Horizonte adicional de posiciones: add_days = 5.
-- Volatilidad objetivo: aproximadamente 11 %.
-- Exposicion maxima: 2.5.
-- Maximo de 6 contratos en la configuracion de trading actual.
-- Comisiones, multiplicadores y margin rate por activo.
+General configuration:
+- Training start date: 1996-01-01.
+- Trading data start date: 2017-01-01.
+- Additional horizon for position estimation: add_days = 5.
+- Volatility target: approximately 11%.
+- Maximum exposure: 2.5.
+- Maximum of 6 contracts in the current trading configuration.
+- Per-asset commissions, multipliers and margin rates.
 
-Las configuraciones derivadas se cargan desde:
-- config/training_settings.json despues del entrenamiento.
-- config/trading_settings.py cuando se ejecuta la aplicacion o el bot.
+Derived configurations are loaded from:
+- config/training_settings.json after training.
+- config/trading_settings.py by the application or bot.
 
 
-2. DATOS
---------
+2. DATA
+-------
 
-Market_Data_Feed.py contiene las clases Data e Indicators.
+Market_Data_Feed.py contains the Data and Indicators classes.
 
 DATA
 
-Data realiza las siguientes tareas:
-- Descarga precios desde Yahoo Finance.
-- Utiliza datos CSV historicos cuando son necesarios.
-- Conserva Open, High, Low, Close y volumen.
-- Elimina indices duplicados y valores inexistentes.
-- Reindexa y rellena datos de mercados con calendarios diferentes.
-- Une el EURIBOR a 1 ano a la serie de precios.
-- Construye la rentabilidad diaria de cada activo.
-- Calcula los cierres en euros y el tipo EUR/USD.
-- Amplia el horizonte con cinco dias adicionales para estimar posiciones futuras.
-- Guarda una copia de precios en data/price_cache.parquet.
-- Puede trabajar sin internet si offline esta habilitado.
+The Data class performs the following tasks:
+- Downloads prices from Yahoo Finance.
+- Uses historical local CSV files when needed.
+- Keeps Open, High, Low, Close and volume fields.
+- Removes duplicate indexes and missing values.
+- Reindexes and fills data from markets with different calendars.
+- Aligns the one-year Euribor series with asset prices.
+- Builds the daily return of each asset.
+- Calculates closing prices in euros and the EUR/USD exchange rate.
+- Extends the horizon with five additional days to estimate future positions.
+- Stores a price cache in data/price_cache.parquet.
+- Can operate offline when the offline option is enabled.
 
-Data_Ind_Feed une la clase Data con los indicadores y devuelve:
-- data: cierres, rentabilidades y datos OHLC.
-- indicators_dict: RSI y los factores adicionales usados por la estrategia.
+Data_Ind_Feed combines the Data and Indicators classes and returns:
+- data: closing prices, returns and OHLC data.
+- indicators_dict: RSI and additional factors used by the strategy.
 
 
-INDICADORES
+INDICATORS
 
-Indicators calcula varios factores por activo:
+The Indicators class calculates several per-asset factors.
 
 RSI:
-- Calcula RSI sobre rentabilidades acumuladas.
-- Detecta niveles altos o bajos.
-- Mantiene la señal durante una ventana configurable.
-- Se utiliza para modular las posiciones Markowitz.
+- Calculates RSI from cumulative returns.
+- Detects high or low levels.
+- Keeps the signal active for a configurable window.
+- Modulates the Markowitz positions.
 
 Euribor:
-- Calcula el rendimiento de efectivo.
-- Puede activar o desactivar el peso relativo del cash.
-- Se utiliza para comparar la rentabilidad libre de riesgo.
+- Calculates the cash return.
+- Can activate or deactivate the relative cash weight.
+- Compares strategy returns with a low-risk benchmark.
 
 DDN:
-- Calcula factores basados en caidas de activos.
-- Permite reducir exposicion o aumentar el peso de activos que recuperan.
+- Calculates factors based on asset drawdowns.
+- Allows exposure to be reduced or an improving asset's weight to increase.
 
-Sharpe/correlacion:
-- Normaliza historico de rentabilidades.
-- Calcula una metrica tipo Sharpe en ventanas rodantes.
-- Compara esa metrica con indicadores historicos mediante correlacion.
+Sharpe/correlation:
+- Normalizes the historical performance of each asset.
+- Calculates a Sharpe-like metric in rolling windows.
+- Compares this metric with historical indicators using correlation.
 
-Los factores se multiplican en una matriz combinada llamada comb_weights.
-Esa matriz mide cuanto peso conservar o ajustar en cada activo y dia.
+The factors are multiplied into a combined matrix called comb_weights.
+This matrix determines how much weight to preserve or adjust for each
+asset on each date.
 
 
-3. ENTRENAMIENTO
-----------------
+3. TRAINING
+-----------
 
-Training_Markowitz.py es el punto de entrada del entrenamiento.
+Training_Markowitz.py is the training entry point.
 
-Su flujo es:
-1. Cargar datos e indicadores.
-2. Crear ventanas temporales train/test.
-3. Optimizar parametros para cada ventana.
-4. Aplicar post-optimizacion.
-5. Ejecutar el test.
-6. Aplicar restricciones de posicion.
-7. Ejecutar el backtest.
-8. Guardar resultados y posiciones.
+Its workflow is:
+1. Load data and indicators.
+2. Create temporal train/test windows.
+3. Optimize parameters for each window.
+4. Apply post-optimization.
+5. Run the test.
+6. Apply position restrictions.
+7. Run the backtest.
+8. Save results and positions.
 
 WALK-FORWARD TRAINING
 
-WalkForwardTraining.py divide la serie historica en bloques.
+WalkForwardTraining.py divides the historical series into blocks.
 
-- train_length: 245 * 7 dias.
-- train_length_min: 245 * 3 dias.
-- test_length: periodo anual, mensual, semanal o trimestral segun configuracion.
-- Cada bloque vuelve a entrenar con datos anteriores.
-- Solo se aplica el modelo a periodos posteriores.
+- train_length: 245 * 7 days.
+- train_length_min: 245 * 3 days.
+- test_length: annual, monthly, weekly or quarterly according to settings.
+- Each block retrains using previous data.
+- The model is applied only to subsequent periods.
 
-Parametros entrenados:
-- Volatilidad objetivo.
-- Limite de suma de pesos.
-- Ventanas Markowitz rapida, media y lenta.
-- Multiplicadores y umbrales.
-- Parametros RSI.
+Trained parameters include:
+- Target volatility.
+- Maximum weight sum.
+- Fast, medium and slow Markowitz windows.
+- Position multipliers and thresholds.
+- RSI parameters.
 
-Si settings['params'] contiene parametros, el sistema prueba combinaciones
-en torno a los valores anteriores y selecciona la combinacion con menor score.
+If settings['params'] contains parameters, the system tests combinations
+around the previous values and selects the combination with the lowest score.
 
-TRAININGANALYTICS
+TRAINING ANALYTICS
 
-Los parametros se evaluan usando rentabilidad y riesgo.
-El score no usa un unico resultado simple: combina medidas como:
-- Rentabilidad anualizada.
-- Volatilidad.
+The parameters are evaluated using return and risk metrics. The score
+combines measurements such as:
+- Annualized return.
+- Volatility.
 - Drawdown.
-- Ratio resultado/riesgo.
+- Return/risk ratio.
 
-POST-OPTIMIZACION
+POST-OPTIMIZATION
 
-Despues del entrenamiento se aplican dos ajustes principales:
+Two main adjustments are applied after training:
 
 VolatilityAdjuster:
-- Compara la volatilidad realizada con la volatilidad objetivo.
-- Cambia el factor de posicion para subir o bajar exposicion.
+- Compares realized volatility with target volatility.
+- Changes the position factor to increase or reduce exposure.
 
 KellyAdjuster:
-- Ajusta el factor segun la estabilidad de las rentabilidades.
-- Reduce posiciones cuando el sistema pierde consistencia.
+- Adjusts the factor according to return stability.
+- Reduces positions when the system loses consistency.
 
-El factor final utilizado es:
+The final applied factor is:
 
 post_factor = kelly_factor * vol_factor
 
-Los parametros post-optimizados se guardan en:
+Post-optimized parameters are saved in:
 - trained_models/params_train.csv
 
 
-4. SISTEMAS DE PORTFOLIO
-------------------------
+4. PORTFOLIO SYSTEMS
+--------------------
 
-Strategy.py combina varias metodologias y no depende de una sola Markowitz.
+Strategy.py combines several methodologies rather than relying on a
+single Markowitz model.
 
-4.1 MARKOWITZ CLASICO CON SCIPY
+4.1 CLASSIC MARKOWITZ WITH SCIPY
 
-RollingMarkowitzWeights calcula pesos usando datos historicos rodantes.
+RollingMarkowitzWeights calculates weights using rolling historical data.
 
-Ventanas actuales:
-- Rapida: 44 dias.
-- Media: 180 dias.
-- Lenta: 360 dias.
+Current windows:
+- Fast: 44 days.
+- Medium: 180 days.
+- Slow: 360 days.
 
-Para cada ventana:
-- Calcula la matriz de covarianza.
-- Optimiza una funcion objetivo.
-- Limita volatilidad.
-- Respeta limites superior e inferior por activo.
-- Respeta limites diarios ajustados por CAGR.
+For each window:
+- Calculates the covariance matrix.
+- Optimizes an objective function.
+- Limits volatility.
+- Respects upper and lower limits for each asset.
+- Respects daily bounds adjusted by CAGR.
 
-La optimizacion puede tener tres horizontes:
-- Rebalanceo semanal.
-- Rebalanceo mensual.
+The optimization can use:
+- Weekly rebalancing.
+- Monthly rebalancing.
 
-Los tres resultados se combinan por media ponderada.
+The three results are combined through a weighted mean.
 
 
-4.2 MARKOWITZ VECTORIZADO
+4.2 VECTORIZED MARKOWITZ
 
-Markowitz_Vectorized.py realiza una busqueda vectorizada de combinaciones.
+Markowitz_Vectorized.py performs a vectorized search for combinations.
 
-Utiliza:
-- Ventanas de covarianza.
-- Ventanas CAGR de 10, 20, 180, 250 y 390 dias.
-- Periodos diarios y semanales.
-- Limites por activo.
-- Factores de utilidad.
+It uses:
+- Covariance windows.
+- CAGR windows of 10, 20, 180, 250 and 390 days.
+- Daily and weekly periods.
+- Per-asset limits.
+- Utility factors.
 
-El objetivo es evitar la dependencia de una unica ventana de estimacion.
-Combina volatilidad, rendimiento acumulado y estabilidad.
+The objective is to avoid reliance on a single estimation window.
+It combines volatility, cumulative return and stability.
 
 
 4.3 DDN LIMITED PORTFOLIO
 
-ddn_ltd_portfolio.py crea pesos limitados por drawdown.
+ddn_ltd_portfolio.py creates weights constrained by drawdown.
 
-Medidas principales:
-- Drawdown relativo.
-- Desviacion de drawdown.
-- CAGR diario.
-- Limite individual por activo.
-- Limite separado para activos arriesgados.
-- Limite total de apalancamiento.
+Main measurements:
+- Relative drawdown.
+- Drawdown deviation.
+- Daily CAGR.
+- Per-asset limits.
+- Separate limits for risky assets.
+- Maximum total leverage.
 
-Activos arriesgados incluidos:
+Risky assets:
 - BTC-USD.
 - CL=F.
 
-Activos excluidos del modelo DDN:
+Assets excluded from the DDN model:
 - ES=F.
 - EURUSD=X.
 
 
 4.4 MINMAX MEAN PORTFOLIO
 
-minmax_mean_portfolio.py observa la diferencia entre valores maximos
-y medios recientes.
+minmax_mean_portfolio.py compares recent maximum values with recent means.
 
-Utiliza:
-- minmax_w = 180 dias.
-- Un umbral de 3 % sobre la media minima.
-- Limites por activo.
-- Ponderacion vectorizada.
+It uses:
+- minmax_w = 180 days.
+- A threshold of 3% above the minimum mean.
+- Per-asset limits.
+- Vectorized weighting.
 
 
-4.5 COMBINACION DE SISTEMAS
+4.5 SYSTEM COMBINATION
 
-Strategy.py almacena cada fuente en:
+Strategy.py stores each source in:
 - scipy.
 - vectorized.
 - ddn.
 - minmax.
 
-Los factores configurados son:
+Configured factors:
 - scipy_blend_factor.
 - vectorized_blend_factor.
 - ddn_blend_factor.
 - minmax_blend_factor.
 
-Cada fuente se normaliza y combina con las demas.
-Luego se aplica comb_weights, que contiene los factores RSI, Euribor,
-DDN y correlacion.
+Each source is normalized and combined with the others. Then comb_weights
+is applied, containing the RSI, Euribor, DDN and correlation factors.
 
 
-5. CREACION DE POSICIONES
--------------------------
+5. POSITION CREATION
+--------------------
 
-Tras combinar los pesos se aplican las restricciones finales.
+After combining the weights, final restrictions are applied.
 
-Aplicadas por Strategy:
-- Limite superior por activo.
-- Eliminacion de pesos menores de w_min_lim.
-- Limites superiores e inferiores.
-- Ajuste por CAGR diario.
+Applied in Strategy:
+- Upper limit per asset.
+- Removal of weights below w_min_lim.
+- Upper and lower limits.
+- Daily CAGR adjustment.
 
-Aplicadas por Training_Markowitz o Trading_Markowitz:
-- Limite de volatilidad aplicado dos veces.
-- Exponente de posicion.
-- Multiplicador de posicion.
-- Exclusion o ajuste de activos concretos.
-- Exposicion maxima.
-- Numero maximo de contratos.
+Applied in Training_Markowitz or Trading_Markowitz:
+- Volatility limit applied twice.
+- Position exponent.
+- Position multiplier.
+- Specific asset exclusions or adjustments.
+- Maximum exposure.
+- Maximum number of contracts.
 
-Formula aproximada:
+Approximate formula:
 
-posicion = sign(peso) * abs(peso) ^ pos_exp_factor
-posicion = posicion * pos_mult_factor
+position = sign(weight) * abs(weight) ^ pos_exp_factor
+position = position * pos_mult_factor
 
-Luego se convierte el peso objetivo en numero de contratos.
+The target weight is then converted into a number of contracts.
 
 
-6. BACKTEST SECUNCIAL
----------------------
+6. SEQUENTIAL BACKTEST
+----------------------
 
-Backtest_Class.py es el motor de simulacion.
+Backtest_Class.py is the simulation engine.
 
-Entradas:
-- Posiciones objetivo.
-- Precios Open, High, Low y Close.
-- Multiplicador de cada contrato.
-- Tipo EUR/USD.
+Inputs:
+- Target positions.
+- Open, High, Low and Close prices.
+- Contract multiplier for each asset.
+- EUR/USD exchange rate.
 - Euribor.
-- Comisiones.
-- Margen.
-- Limites de exposicion.
+- Commissions.
+- Margin.
+- Exposure limits.
 
-Para cada dia:
-1. Lee la posicion objetivo.
-2. Calcula el numero de contratos.
-3. Compara con la posicion anterior.
-4. Calcula si es una compra o venta.
-5. Calcula el precio de stop.
-6. Comprueba si el precio entra en el rango intradia.
-7. Ejecuta o cancela la orden.
-8. Actualiza posiciones.
-9. Calcula rentabilidad del mantenimiento.
-10. Calcula rentabilidad de ejecucion.
-11. Resta comisiones.
-12. Convierte USD a EUR.
-13. Añade la rentabilidad del efectivo.
+For each day:
+1. Reads the target position.
+2. Calculates the contract count.
+3. Compares it with the previous position.
+4. Determines whether it is a buy or sell.
+5. Calculates the stop price.
+6. Checks whether the price is inside the intraday range.
+7. Executes or cancels the order.
+8. Updates positions.
+9. Calculates holding return.
+10. Calculates execution return.
+11. Subtracts commissions.
+12. Converts USD to EUR.
+13. Adds the cash return.
 
 TRIGGERS
 
-La compra exige:
-- Que la posicion objetivo este subiendo.
-- Que el minimo reciente permita la entrada.
+A buy requires:
+- The target position to be increasing.
+- The recent low to allow entry.
 
-La venta exige:
-- Que la posicion objetivo este cayendo.
-- Que la maxima reciente permita la salida.
+A sell requires:
+- The target position to be decreasing.
+- The recent high to allow exit.
 
-Los precios de stop se calculan con volatilidad historica
-y limites de Low/High.
+Stop prices are calculated using historical volatility and Low/High limits.
 
 CASH
 
-El efectivo se calcula a partir del Euribor.
-Se reserva dinero segun:
-- Margen de futuros.
+Cash is calculated from Euribor and is reserved according to:
+- Futures margin.
 - ETF_TICKERS.
 - BTC-USD.
-- Margen por activos futuros.
+- Margin for futures assets.
 
-Si el Euribor supera el minimo configurado:
-- Se calcula rendimiento sobre el efectivo libre.
-- Se agrega a portfolio_value_eur.
+When Euribor exceeds the configured minimum:
+- Return is calculated on free cash.
+- The return is added to portfolio_value_eur.
 
 
-7. RESULTADOS Y LOGS
---------------------
+7. RESULTS AND LOGS
+-------------------
 
-El backtest genera:
+The backtest generates:
 
-- bt_log_dict: datos internos por dia.
-- log_history: eventos de orden, ejecucion, cancelacion y fin de dia.
-- eod_log_history: posiciones y valores al cierre.
-- trading_history: dias en los que cambia la cartera.
+- bt_log_dict: internal daily data.
+- log_history: order, execution, cancellation and end-of-day events.
+- eod_log_history: end-of-day positions and values.
+- trading_history: days on which the portfolio changes.
 
-Archivos generados:
+Generated files:
 - results/training_log_history.csv
 - results/training_eod_log_history.csv
 - results/training_positions.csv
 - results/trading_log_history.csv
 
-El log incluye:
-- Fecha y hora.
-- Activo.
-- Buy/Sell.
-- Tipo Market/Stop.
-- Numero de contratos.
-- Precio.
-- Comision.
-- Posicion anterior y posterior.
-- Valor de cartera en USD y EUR.
-- Ganancia diaria.
+The log includes:
+- Date and time.
+- Asset.
+- Buy/sell.
+- Market/stop order type.
+- Number of contracts.
+- Price.
+- Commission.
+- Previous and next position.
+- Portfolio value in USD and EUR.
+- Daily gain.
 - Drawdown.
-- Cash en euros.
-- Tipo de cambio.
+- Cash in euros.
+- Exchange rate.
 
 
-8. APLICACION STREAMLIT
------------------------
+8. STREAMLIT APPLICATION
+------------------------
 
-app.py carga la aplicacion web.
+app.py loads the web application.
 
-La pagina muestra:
-- Precios actuales.
-- Variacion diaria.
-- Posiciones actuales.
-- Numero de contratos.
-- Exposicion.
-- Valor de cartera.
-- Rentabilidad diaria, semanal y mensual.
+The page displays:
+- Current prices.
+- Daily variation.
+- Current positions.
+- Contract count.
+- Exposure.
+- Portfolio value.
+- Daily, weekly and monthly returns.
 - Drawdown.
-- Ordenes del dia.
-- Prevision de siguientes operaciones.
-- Evolucion por activo.
-- Reporte QuantStats.
+- Today's orders.
+- Forecasted subsequent operations.
+- Evolution by asset.
+- QuantStats report.
 
-app.py utiliza:
-- Streamlit para la interfaz.
-- Altair para graficos.
-- QuantStats para analisis.
-- Trading_Markowitz.compute para calcular posiciones.
-- Market_Data_Feed para datos y cache.
+app.py uses:
+- Streamlit for the interface.
+- Altair for charts.
+- QuantStats for analysis.
+- Trading_Markowitz.compute for position calculation.
+- Market_Data_Feed for data and caching.
 
-El cache tiene una validez de 900 segundos.
-El boton Refresh limpia el cache y vuelve a descargar datos.
-
-
-9. TRADING ACTUAL
------------------
-
-Trading_Markowitz.py realiza el trading de datos recientes.
-
-No vuelve a optimizar la estrategia desde cero.
-Carga los parametros entrenados y:
-
-1. Descarga datos actuales.
-2. Calcula indicadores.
-3. Aplica parametros de params_train.csv.
-4. Calcula posiciones objetivo.
-5. Aplica restricciones finales.
-6. Ejecuta el backtest sobre los datos simulados.
-7. Obtiene las posiciones a colocar.
-8. Genera el orden log.
-
-No hay conexion directa a un broker.
-Las ordenes se consideran instrucciones manuales.
+The cache is valid for 900 seconds.
+The Refresh button clears the cache and downloads data again.
 
 
-10. NOTIFICACIONES TELEGRAM
----------------------------
+9. CURRENT TRADING
+------------------
 
-trading_bot.py obtiene las posiciones y genera un resumen.
+Trading_Markowitz.py handles recent-date trading.
 
-El resumen contiene:
-- Fecha y hora.
-- Ordenes de hoy.
-- Ordenes previstas.
-- Activos y contratos.
-- Exposicion.
+It does not retrain the strategy from scratch.
+It loads the trained parameters and:
+
+1. Downloads current data.
+2. Calculates indicators.
+3. Applies parameters from params_train.csv.
+4. Calculates target positions.
+5. Applies final restrictions.
+6. Runs the backtest on simulated data.
+7. Gets the positions to place.
+8. Generates the order log.
+
+There is no direct broker connection.
+Orders are considered manual instructions.
+
+
+10. TELEGRAM NOTIFICATIONS
+--------------------------
+
+trading_bot.py obtains positions and generates a summary.
+
+The summary contains:
+- Date and time.
+- Today's orders.
+- Forecasted orders.
+- Assets and contracts.
+- Exposure.
 - Cash.
 - Euribor.
-- Valor de cartera.
-- Variacion diaria.
-- Variacion semanal.
-- Variacion mensual.
-- Variacion anual.
-- URL de Streamlit.
+- Portfolio value.
+- Daily change.
+- Weekly change.
+- Monthly change.
+- Yearly change.
+- Streamlit URL.
 
-La ejecucion automatizada se define en:
+Automated execution is defined in:
 
 .github/workflows/trading_alert.yml
 
-Caracteristicas:
-- Se ejecuta los dias laborables.
-- Cron configurado a las 05:00 UTC.
-- Equivale a las 06:00 CET o 07:00 CEST segun horario.
-- Instala requirements.txt.
-- Ejecuta trading_bot.py.
-- Usa secretos GitHub:
+Characteristics:
+- Runs on weekdays.
+- Cron configured for 05:00 UTC.
+- This corresponds to 06:00 CET or 07:00 CEST, depending on DST.
+- Installs requirements.txt.
+- Executes trading_bot.py.
+- Uses GitHub secrets:
   TELEGRAM_TOKEN
   TELEGRAM_CHAT_ID
 
 
-11. SISTEMAS UTILIZADOS
------------------------
+11. TECHNOLOGY STACK
+--------------------
 
-Entrenamiento y datos:
-- Pandas y NumPy.
-- SciPy para optimizacion.
-- Scikit-learn para metricas.
+Training and data:
+- Pandas and NumPy.
+- SciPy for optimization.
+- Scikit-learn for metrics.
 - Yahoo Finance.
 - pandas-market-calendars.
-- ta para indicadores tecnicos.
-- Euribor externo.
+- ta for technical indicators.
+- External Euribor data.
 
-Estrategia:
-- Markowitz clasico.
-- Markowitz vectorizado.
+Strategy:
+- Classic Markowitz.
+- Vectorized Markowitz.
 - DDN portfolio.
 - MinMax portfolio.
 - RSI.
 - Euribor.
-- Volatilidad.
+- Volatility.
 - CAGR.
 - Drawdown.
 - Kelly.
 
 Backtest:
-- Motor secuencial propio en Backtest_Class.py.
-- Mecanica de contratos y margen.
-- Conversion USD/EUR.
-- Comisiones por activo.
-- Euribor sobre efectivo libre.
-- Precios de stop.
+- Custom sequential engine in Backtest_Class.py.
+- Contract and margin calculations.
+- USD/EUR conversion.
+- Per-asset commissions.
+- Euribor return on free cash.
+- Stop prices.
 
-Interfaz:
+Interface:
 - Streamlit.
 - Altair.
 - Matplotlib.
 - QuantStats/QuantStats Lumi.
 
-Integracion:
+Integration:
 - GitHub Actions.
 - Telegram API.
 - Requests.
 - GitHub Secrets.
 
 
-12. DIFERENCIA ENTRE ENTRENAMIENTO Y TRADING
----------------------------------------------
+12. TRAINING VS. TRADING
+------------------------
 
-ENTRENAMIENTO
+TRAINING
 
 Training_Markowitz.py:
-- Usa todo el historial disponible.
-- Ejecuta walk-forward.
-- Optimiza parametros.
-- Guarda CSV con parametros.
-- Ejecuta backtest historico.
-- Puede calcular reportes complejos.
+- Uses the complete available history.
+- Runs walk-forward training.
+- Optimizes parameters.
+- Saves the parameter CSV.
+- Runs a historical backtest.
+- Can generate complex reports.
 
 TRADING
 
 Trading_Markowitz.py:
-- Usa datos actuales.
-- Carga parametros ya entrenados.
-- Aplica el modelo al periodo reciente.
-- Calcula posiciones estimadas.
-- Genera ordenes previstas.
-- No necesita optimizar de nuevo en cada consulta.
+- Uses current data.
+- Loads previously trained parameters.
+- Applies the model to the recent period.
+- Calculates estimated positions.
+- Generates forecasted orders.
+- Does not optimize again on each request.
 
 
-13. LIMITACIONES DEL SISTEMA
-----------------------------
+13. SYSTEM LIMITATIONS
+----------------------
 
-- Yahoo Finance puede publicar datos incompletos o con retraso.
-- El backtest usa OHLC e aproxima ejecuciones.
-- Las condiciones de broker reales pueden ser diferentes.
-- No se contempla slippage detallado.
-- Las comisiones son fijas por contrato.
-- Las posiciones se ejecutan manualmente.
-- Los futuros pueden tener ajustes de contrato y margen distintos.
-- El cash y los futuros deben conservarse sincronizados.
-- Un sistema de modelo puede tener overfitting.
-- La salida no constituye asesoramiento financiero.
-
+- Yahoo Finance may publish incomplete or delayed data.
+- The backtest uses OHLC and approximates executions.
+- Real broker conditions may differ.
+- Detailed slippage is not modeled.
+- Commissions are fixed per contract.
+- Positions are executed manually.
+- Futures may have different contract and margin adjustments.
+- Cash and futures must remain synchronized.
+- The model may be affected by overfitting.
+- The output is not financial advice.
