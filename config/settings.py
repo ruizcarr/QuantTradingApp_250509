@@ -11,7 +11,7 @@ from datetime import timedelta
 settings={
 
     #Settings for Data Feed
-    'tickers': [ 'ES=F','NQ=F', 'GC=F','CL=F', 'EURUSD=X','BTC-USD','^STOXX50E'],#
+    'tickers': [ 'ES=F','NQ=F', 'GC=F','CL=F', 'EURUSD=X','BTC-USD'],#,'^STOXX50E'
     'start': '1996-01-01',#TRADING#'2019-01-01' #TRAINING#'1996-01-01'
     'end':  (date.today() + timedelta(days=1)).isoformat(),  #'2023-04-01',# '2023-01-18',# '2004-01-18',#
     'add_days': 5,  # Additional Business days for next days position estimation
@@ -110,7 +110,7 @@ settings={
     'd_max_asset_weight': 0.1,  #0.20 # beffore mult
     'd_risky_tickers': ['BTC-USD','CL=F'],
     'd_max_risky_tickers_weight': 0.1, #0.10
-    'd_excluded_tickers': [ 'ES=F','EURUSD=X'], #,'ES=F'
+    'd_excluded_tickers': [ 'ES=F','EURUSD=X','^STOXX50E'], #,'ES=F'
     'd_fix_mult': 1.0, #1.0 1.6
     'd_max_total_leverage': 1.00, #1.0
 
